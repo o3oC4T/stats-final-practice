@@ -1,6 +1,7 @@
 'use strict';
 const $ = s => document.querySelector(s);
 const glyphs = {
+  calc:'<rect x="4" y="2" rx="3" width="16" height="20"/><path d="M8 6h8v3H8zM8 13h.2M12 13h.2M16 13h.2M8 17h.2M12 17h.2M16 17h.2" stroke-width="2"/>',
   edit:'<path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M17 3a2.8 2.8 0 0 1 4 4L11 17l-5 1 1-5Z"/>',
   book:'<path d="M12 6c-3-2-6-2-10-2v15c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2Zm0 0v15"/>',
   again:'<path d="M3 5v6h6M3 11a9 9 0 1 1 2.1 7"/><path d="M12 7v5l3 2"/>',
@@ -45,8 +46,35 @@ const correct = k=>{const [i,j]=reads(k);return bank[i][j].correct===state.answe
 const order = ()=>state.numbered ? topics.map(t=>t.id) : groups.flatMap(g=>g[1]);
 const all=()=>sets.flatMap(setKeys);
 const errors = ()=>all().filter(k=>state.answers[k] && !correct(k));
-const view = ()=>['#notes','#wrong'].includes(location.hash)?location.hash.slice(1):'study';
+const view = ()=>/^#calc(-[0-9]+)?$/.test(location.hash)?'calc':['#notes','#wrong'].includes(location.hash)?location.hash.slice(1):'study';
 let review = null, replay = false, drawer = false;
+let calcMode=false, markOn=false;
+function spotNumbers(item){
+  const target=$('.examtext');
+  if(!target||!markOn||!item.picks.length)return;
+  const boxes=[];
+  item.picks.forEach(([value,role],i)=>{
+    const walker=document.createTreeWalker(target,NodeFilter.SHOW_TEXT);
+    let node;
+    while(node=walker.nextNode()){
+      if(node.parentElement.closest('mark'))continue;
+      let at=node.data.indexOf(value);
+      if(at<0)continue;
+      if(node.parentElement.closest('td')&&node.data!==value)continue;
+      if(/^[-−.0-9]+$/.test(value)&&/[.0-9]/.test(node.data[at-1]||''))continue;
+      const word=node.splitText(at);
+      word.splitText(value.length);
+      const mark=document.createElement('mark');
+      mark.className='spot tone'+(i%4);
+      mark.title=role;
+      mark.textContent=value;
+      word.replaceWith(mark);
+      break;
+    }
+    boxes.push(`<span class="tone${i%4}"><b>${value}</b> → ${role}</span>`);
+  });
+  target.insertAdjacentHTML('afterend','<div class="numbermap">'+boxes.join('')+'</div>');
+}
 function active(){return review ? review.items[review.pos] : key(state.id,state.b)}
 function header(){
   const mode = view();
@@ -55,7 +83,7 @@ function header(){
     else a.removeAttribute('aria-current');
   });
   $('#count').textContent=errors().length;
-  document.title=({notes:'요약 노트',wrong:'오답 노트',study:'문제 풀기'})[mode]+' · 통계 벼락치기';
+  document.title=({notes:'요약 노트',wrong:'오답 노트',calc:'계산기 사용법',study:'문제 풀기'})[mode]+' · 통계 벼락치기';
 }
 function status(i){
   const done=sets.map(b=>key(i,b)).filter(k=>state.answers[k]);
@@ -81,16 +109,18 @@ function sidebar(){
       <div class="sort"><button data-action="quick" aria-pressed="${!state.numbered}">추천순</button><button data-action="number" aria-pressed="${state.numbered}">기출 번호순</button></div>
     </div>
     <div class="sidelist">${sections.map(([name,ids])=>`<h3>${name} <small>${ids.length}</small></h3>
-      ${ids.map(i=>`<button class="topic" data-id="${i}" ${state.id===i?'aria-current="true"':''}><span class="idx">${pad(i)}</span>${topics[i-1].name}${status(i)}</button>`).join('')}`).join('')}
+      ${ids.map(i=>`<button class="topic" data-id="${i}" ${state.id===i?'aria-current="true"':''}><span class="idx">${pad(i)}</span>${state.hidden?'기출 '+i+'번':topics[i-1].name}${status(i)}</button>`).join('')}`).join('')}
     </div>
   </aside>`;
 }
-function trick(t,b){
+function trick(t,b,choice){
+  if(calcMode&&!state.hidden)return casio.panel(t,b,choice);
   const variant=variants[t.id]?.find(([letters])=>letters.includes(letter(b)));
   const cue=variant?.[1]??t.cue, rule=variant?.[2]??t.rule;
   const hidden=state.hidden;
   return `<aside class="trick ${hidden?'closed':''}">
     <div class="line"><h2>${ico('bolt')}빠른 풀이</h2><button class="textbtn" data-action="toggle" aria-expanded="${!hidden}" title="H 키">${ico(hidden?'eye':'hide')}${hidden?'보기':'가리기'}</button></div>
+    ${!hidden&&casio.plan(t.id,b)?`<button class="calcswap" data-action="calculator" title="C 키">${ico('calc')}이 문제 계산기 풀이 <kbd>C</kbd></button>`:''}
     ${hidden?`<div class="unhide"><img src="pencil.svg" alt=""><p>먼저 혼자 풀어 보세요.</p><button class="btn" data-action="toggle">풀이 보기 <kbd>H</kbd></button></div>`:
     `<div class="cue"><strong>${cue}</strong><img src="pencil.svg" alt=""></div>
     <p class="rule">${rule}</p>
@@ -111,15 +141,15 @@ function question(){
   const detail=item.extra? (item.extra.startsWith('<div')?item.extra:`<div class="given">${item.extra}</div>`):'';
   return `<section class="work">
     <div class="headrow">
-      <div><div class="eyebrow"><span>기출 ${pad(id)}번</span><em></em>${t.ch}장 ${chapter[t.ch]}${review?` <em></em>오답 복습 ${review.pos+1} / ${review.items.length}`:''}</div><h1>${t.name}</h1></div>
+      <div><div class="eyebrow"><span>기출 ${pad(id)}번</span><em></em>${t.ch}장 ${chapter[t.ch]}${review?` <em></em>오답 복습 ${review.pos+1} / ${review.items.length}`:''}</div><h1>${state.hidden?'실전 연습':t.name}</h1></div>
       ${review?`<button class="btn" data-action="stop">복습 종료</button>`:
       setPicker(id,b)}
     </div>
     <div class="pair">
       <div class="quiz">
         <section class="card" aria-label="연습 ${letter(b)}">
-          <div class="qmeta"><span>연습문제 ${letter(b)}${review?'':`<small>${letter(b)} 세트 ${setKeys(b).filter(x=>state.answers[x]).length}/${topics.length} 완료</small>`}</span>${choice?`<button class="textbtn" data-action="retry">${ico('again')}다시 풀기</button>`:''}</div>
-          <h2 class="ask">${item.ask}</h2>${detail}
+          <div class="qmeta"><span>연습문제 ${letter(b)}${review?'':`<small>${letter(b)} 세트 ${setKeys(b).filter(x=>state.answers[x]).length}/${topics.length} 완료</small>`}</span><div class="qtools">${item.picks.length?`<button class="textbtn findnum" data-action="numbers" aria-pressed="${markOn}" title="N 키">${markOn?'표시 끄기':'숫자 찾기'} <kbd>N</kbd></button>`:''}${choice?`<button class="textbtn" data-action="retry">${ico('again')}다시 풀기</button>`:''}</div></div>
+          <div class="examtext"><h2 class="ask">${item.ask}</h2>${detail}</div>
           <div class="options">${item.options.map((s,j)=>{
             const n=j+1, yes=choice&&n===item.correct,no=choice===n&&!ok;
             return `<button class="opt ${yes?'yes':no?'no':''}" data-answer="${n}" ${choice?'disabled':''}><span class="number">${n}</span><span>${s}</span>${yes||no?ico(yes?'check':'x'):''}</button>`
@@ -130,7 +160,7 @@ function question(){
           ${!review&&choice?`<button class="textbtn repeat" data-action="another" title="같은 유형에서 다음 세트로 이동">같은 유형 더 풀기 <kbd>↓</kbd></button>`:`<span class="keyhint">${choice?'<kbd>Enter</kbd> 다음':'<kbd>1</kbd> ~ <kbd>4</kbd> 보기 선택'}</span>`}
           <button class="btn primary" data-action="next">${labelNext()}${ico('right')}</button></div>
       </div>
-      ${trick(t,b)}
+      ${trick(t,b,choice)}
     </div>
   </section>`;
 }
@@ -170,7 +200,8 @@ function wrong(){
 function render(move=false){
   header();
   const y=$('.sidelist')?.scrollTop||0, mode=view();
-  if(mode==='notes')main.innerHTML=notes();
+  if(mode==='calc')main.innerHTML=casio.page();
+  else if(mode==='notes')main.innerHTML=notes();
   else if(mode==='wrong'&&!review)main.innerHTML=wrong();
   else if(review)main.innerHTML='<div class="review">'+question()+'</div>';
   else {
@@ -180,14 +211,15 @@ function render(move=false){
     const r=cur.getBoundingClientRect(), sr=sc.getBoundingClientRect();
     if(r.bottom>sr.bottom||r.top<sr.top) sc.scrollTop+=r.top-sr.top-sr.height/2;
   }
+  if($('.examtext')){const [i,j]=reads(active());spotNumbers(bank[i][j]);}
   if(move){ main.focus({preventScroll:true});window.scrollTo(0,0) }
 }
 function changePage(){
-  review=null;replay=false;drawer=false;
+  review=null;replay=false;drawer=false;markOn=calcMode&&!state.hidden;
   render(true);
 }
 function toTopic(k){
-  [state.id,state.b]=reads(k);replay=false;drawer=false;
+  [state.id,state.b]=reads(k);replay=false;drawer=false;markOn=calcMode&&!state.hidden;
   save();
   if(view()!=='study')location.hash='study';
   else render(true);
@@ -199,7 +231,7 @@ function shift(step){
   if(review){
     if(review.pos+step<0)return;
     if(review.pos+step>=review.items.length)return changePage();
-    review.pos+=step;replay=true;render(true);return;
+    review.pos+=step;replay=true;markOn=calcMode&&!state.hidden;render(true);return;
   }
   const ks=all(), n=ks.indexOf(active())+step;
   if(n<0)return;
@@ -224,7 +256,7 @@ function startReview(k){
   const items=errors();
   if(!items.length)return;
   review={items,pos:Math.max(0,items.indexOf(k))};
-  replay=true;render(true);
+  replay=true;markOn=calcMode&&!state.hidden;render(true);
 }
 function action(name){
   switch(name){
@@ -235,13 +267,15 @@ function action(name){
     case 'review':return startReview();
     case 'continue':return toTopic(all().find(k=>!state.answers[k])||active());
     case 'stop':return changePage();
-    case 'toggle':state.hidden=!state.hidden;break;
+    case 'toggle':state.hidden=!state.hidden;calcMode=false;markOn=false;break;
+    case 'calculator':calcMode=!calcMode;markOn=calcMode;state.hidden=false;break;
+    case 'numbers':markOn=!markOn;break;
     case 'number':case 'quick':state.numbered=name==='number';break;
     case 'drawer':drawer=!drawer;break;
     case 'keys':return $('#keys').showModal();
     case 'close':return $('dialog[open]')?.close();
     case 'askreset':$('#keys').close();return $('#reset').showModal();
-    case 'reset':$('#reset').close();state=initial();review=null;replay=false;drawer=false;save();location.hash='study';return render(true);
+    case 'reset':$('#reset').close();state=initial();calcMode=false;markOn=false;review=null;replay=false;drawer=false;save();location.hash='study';return render(true);
   }
   save();render();
 }
@@ -253,6 +287,7 @@ document.addEventListener('click',e=>{
   if(d.answer)return answer(+d.answer);
   if(d.review)return startReview(d.review);
   if(d.id)return toTopic(key(+d.id,state.b));
+  if(d.calcgo){state.hidden=false;calcMode=true;return toTopic(key(+d.calcgo,state.b))}
   if(d.go)return toTopic(key(+d.go,state.b));
   if('b' in d)return toTopic(key(state.id,+d.b));
   if(d.tab==='wrong'&&review)changePage();
@@ -272,6 +307,8 @@ document.addEventListener('keydown',e=>{
     const target=e.code.charCodeAt(3)-65;
     if(sets.includes(target))return toTopic(key(state.id,target));
   }
+  if(e.code==='KeyC'||v==='c')return action('calculator');
+  if((e.code==='KeyN'||v==='n')&&$('.findnum'))return action('numbers');
   if(e.code==='KeyH'||v==='h')return action('toggle');
   if(e.code==='KeyR'||v==='r')return action('retry');
   if(!review&&(v==='a'||v==='b'))return toTopic(key(state.id,+(v==='b')));
