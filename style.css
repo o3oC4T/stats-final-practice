@@ -58,7 +58,7 @@ nav a[aria-current] #count{color:var(--deep);background:var(--soft)}
 .topic[aria-current],.topic[aria-current] .idx{color:var(--deep)}
 .topic[aria-current]{background:var(--soft);font-weight:600}
 .status{margin-left:auto;width:15px;height:15px;border-radius:50%;border:1.5px solid #dcdfd6;display:grid;place-items:center;flex:none;color:white}
-.status.half{border-color:#55a685;background:linear-gradient(to right,#55a685 50%,#fff 50%)}
+.status.partial{border-color:#9dcebc;color:var(--green);background:#effaf4;font:600 10px/1 Arial,sans-serif}
 .status.good{background:var(--green);border-color:var(--green)}
 .status.bad{background:#d75039;border-color:#d75039}
 .status svg{width:12px;height:12px;stroke-width:3}
@@ -67,9 +67,15 @@ nav a[aria-current] #count{color:var(--deep);background:var(--soft)}
 .eyebrow span{color:var(--deep)}
 .eyebrow em{display:inline-block;width:3px;height:3px;border-radius:50%;background:#adb0a7}
 .headrow h1{margin-top:6px}
-.sets{background:#e9eae3;margin-top:12px}
-.sets button{padding:9px 18px;font-size:14px}
-.sets svg{width:15px;height:15px}
+.sets{background:#e9eae3;margin-top:8px;flex:none}
+.sets button{width:clamp(31px,2.75vw,40px);height:38px;font:600 15px/1 Arial,sans-serif;position:relative}
+.sets button[aria-pressed=true]{background:#fff;color:var(--deep)}
+.sets button:not([aria-pressed=true]):hover{background:#f7f7f3}
+.sets button span{position:absolute;top:-3px;right:-2px;padding:1px;border-radius:50%;background:white}
+.sets button svg{width:12px;height:12px;stroke-width:3}
+.qmeta small{margin-left:11px;border-left:1px solid var(--line);padding-left:11px;color:#74786e;font-weight:400;font-size:12px}
+.repeat{font-size:14px;color:#51554f}
+.repeat kbd{font-size:14px;padding:1px 4px}
 .inkgood{color:var(--green)}.inkbad{color:var(--red)}
 .pair{display:grid;grid-template-columns:minmax(0,1.56fr) minmax(305px,1fr);align-items:start;gap:22px}
 .card{padding:var(--cardpad)}
@@ -264,8 +270,10 @@ dl>div{display:flex;justify-content:space-between;gap:14px;border-bottom:1px sol
   .headrow h1,.pagetitle h1{font-size:22px}
   .eyebrow{font-size:12px;gap:7px}
   .headrow{padding-bottom:13px}
-  .sets button{padding:7px 10px;font-size:12px}
-  .sets{margin:0}
+  .headrow{flex-wrap:wrap;row-gap:12px}
+  .sets{margin:0;width:100%;gap:2px}
+  .sets button{font-size:14px;height:34px;width:auto}
+  .repeat{font-size:13px}
   .ask{font-size:18px}
   .options{margin-top:17px;gap:9px}
   .opt{min-height:50px;padding:10px 12px}
@@ -283,13 +291,16 @@ dl>div{display:flex;justify-content:space-between;gap:14px;border-bottom:1px sol
 @media(max-width:510px){
   .sidelist{display:block}
   .keyhint{display:none}
-  .sets svg{display:none}
+  .repeat kbd{display:none}
   .opt{font-size:14.5px}
   .data{font-size:12px}
   .data th,.data td{padding:7px 4px}
   .qmeta,.given{font-size:13px}
   .headrow h1{font-size:20px}
-  .sets button{padding-inline:7px}
+  .sets button{padding:0}
+  .qmeta small{display:none}
+  .pager .btn{padding-inline:10px}
+  .repeat{font-size:12px}
   .headrow>div:first-child{min-width:0;overflow-wrap:anywhere}
   .missed{padding:17px}
   .missed p{font-size:14px}
@@ -331,4 +342,13 @@ dl>div{display:flex;justify-content:space-between;gap:14px;border-bottom:1px sol
   .card:has(.gridwrap) .opt{min-height:40px;padding-block:5px}
   .card:has(.gridwrap) .gridwrap{margin-top:8px}
   .feedback{font-size:13.5px;margin-top:10px;padding-top:9px}
+}
+
+@media(max-width:1140px) and (min-width:756px){
+  .sets button{width:28px;height:32px;font-size:14px}
+  .sets{gap:2px}
+  .repeat{font-size:13px}
+  .repeat kbd{display:none}
+  .sidehead .nums{font-size:12px}
+  .qmeta small{padding-left:6px;margin-left:6px;font-size:11px}
 }

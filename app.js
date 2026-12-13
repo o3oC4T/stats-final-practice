@@ -36,11 +36,14 @@ const chapter = {7:'추정',8:'가설검정',9:'회귀분석',10:'범주형 자�
 const circled = ['','①','②','③','④'];
 const pad = x=>String(x).padStart(2,'0');
 const key = (id,b)=>id+'-'+b;
-const letter = b=>b?'B':'A';
+const sets=bank[1].map((_,i)=>i);
+const totalQuestions=sets.length*topics.length;
+const letter=b=>String.fromCharCode(65+b);
+const setKeys=b=>order().map(i=>key(i,b));
 const reads = k=>k.split('-').map(Number);
 const correct = k=>{const [i,j]=reads(k);return bank[i][j].correct===state.answers[k]};
 const order = ()=>state.numbered ? topics.map(t=>t.id) : groups.flatMap(g=>g[1]);
-const all = ()=>[0,1].flatMap(b=>order().map(i=>key(i,b)));
+const all=()=>sets.flatMap(setKeys);
 const errors = ()=>all().filter(k=>state.answers[k] && !correct(k));
 const view = ()=>['#notes','#wrong'].includes(location.hash)?location.hash.slice(1):'study';
 let review = null, replay = false, drawer = false;
@@ -55,19 +58,26 @@ function header(){
   document.title=({notes:'요약 노트',wrong:'오답 노트',study:'문제 풀기'})[mode]+' · 통계 벼락치기';
 }
 function status(i){
-  const ks=[key(i,0),key(i,1)], done=ks.filter(k=>state.answers[k]);
-  if(done.some(k=>!correct(k)))return '<span class="status bad" aria-label="오답 있음">'+ico('x')+'</span>';
-  if(done.length===2)return '<span class="status good" aria-label="두 문제 정답">'+ico('check')+'</span>';
-  if(done.length)return '<span class="status half" aria-label="한 문제 정답"></span>';
-  return '<span class="status" aria-label="미풀이"></span>';
+  const done=sets.map(b=>key(i,b)).filter(k=>state.answers[k]);
+  const bad=done.filter(k=>!correct(k)).length;
+  const label=sets.length+'문제 중 '+done.length+'문제 풀이, 오답 '+bad+'개';
+  const icon=bad?'bad':done.length===sets.length?'good':done.length?'partial':'';
+  return `<span class="status ${icon}" aria-label="${label}" title="${label}">${bad?ico('x'):icon==='good'?ico('check'):done.length||''}</span>`;
+}
+function setPicker(id,b){
+  return `<div class="sets" role="group" aria-label="같은 유형 연습 세트">${sets.map(j=>{
+    const k=key(id,j), done=state.answers[k], ok=correct(k);
+    const title='연습 '+letter(j)+' · '+(done?(ok?'정답':'오답'):'미풀이');
+    return `<button data-b="${j}" aria-pressed="${j===b}" title="${title}" aria-label="${title}">${letter(j)}${done?`<span class="${ok?'inkgood':'inkbad'}">${ico(ok?'check':'x')}</span>`:''}</button>`;
+  }).join('')}</div>`;
 }
 function sidebar(){
   const total=Object.keys(state.answers).length;
   const sections=state.numbered?[['기출 번호순',order()]]:groups;
   return `<aside class="side ${drawer?'open':''}" aria-label="기출 유형 목록">
     <div class="sidehead">
-      <div class="line"><h2>학습 진도</h2><span class="nums"><strong>${total}</strong> / 38문제</span></div>
-      <div class="bar"><div style="width:${total/38*100}%"></div></div>
+      <div class="line"><h2>학습 진도</h2><span class="nums"><strong>${total}</strong> / ${totalQuestions}문제</span></div>
+      <div class="bar"><div style="width:${total/totalQuestions*100}%"></div></div>
       <div class="sort"><button data-action="quick" aria-pressed="${!state.numbered}">추천순</button><button data-action="number" aria-pressed="${state.numbered}">기출 번호순</button></div>
     </div>
     <div class="sidelist">${sections.map(([name,ids])=>`<h3>${name} <small>${ids.length}</small></h3>
@@ -75,13 +85,15 @@ function sidebar(){
     </div>
   </aside>`;
 }
-function trick(t){
+function trick(t,b){
+  const variant=variants[t.id]?.find(([letters])=>letters.includes(letter(b)));
+  const cue=variant?.[1]??t.cue, rule=variant?.[2]??t.rule;
   const hidden=state.hidden;
   return `<aside class="trick ${hidden?'closed':''}">
     <div class="line"><h2>${ico('bolt')}빠른 풀이</h2><button class="textbtn" data-action="toggle" aria-expanded="${!hidden}" title="H 키">${ico(hidden?'eye':'hide')}${hidden?'보기':'가리기'}</button></div>
     ${hidden?`<div class="unhide"><img src="pencil.svg" alt=""><p>먼저 혼자 풀어 보세요.</p><button class="btn" data-action="toggle">풀이 보기 <kbd>H</kbd></button></div>`:
-    `<div class="cue"><strong>${t.cue}</strong><img src="pencil.svg" alt=""></div>
-    <p class="rule">${t.rule}</p>
+    `<div class="cue"><strong>${cue}</strong><img src="pencil.svg" alt=""></div>
+    <p class="rule">${rule}</p>
     <div class="original"><h3>기출 ${t.id}번에 대입하면 <span>기출 답 ${circled[t.ans]}</span></h3><p>${t.original}</p></div>
     <div class="trap"><h3>${ico('warn')}헷갈리기 쉬운 부분</h3><p>${t.trap}</p></div>`}
   </aside>`;
@@ -89,7 +101,7 @@ function trick(t){
 function labelNext(){
   if(review)return review.pos===review.items.length-1?'복습 마치기':'다음 오답';
   if(order().at(-1)!==state.id)return '다음 유형';
-  if(!state.b)return '연습 B 시작';
+  if(state.b+1<sets.length)return '연습 '+letter(state.b+1)+' 시작';
   return all().some(k=>!state.answers[k])?'안 푼 문제로':'결과 보기';
 }
 function question(){
@@ -101,14 +113,12 @@ function question(){
     <div class="headrow">
       <div><div class="eyebrow"><span>기출 ${pad(id)}번</span><em></em>${t.ch}장 ${chapter[t.ch]}${review?` <em></em>오답 복습 ${review.pos+1} / ${review.items.length}`:''}</div><h1>${t.name}</h1></div>
       ${review?`<button class="btn" data-action="stop">복습 종료</button>`:
-      `<div class="sets">${[0,1].map(j=>{
-        const g=key(id,j);
-        return `<button data-b="${j}" aria-pressed="${j===b}">연습 ${letter(j)}${state.answers[g]?`<span class="${correct(g)?'inkgood':'inkbad'}">${ico(correct(g)?'check':'x')}</span>`:''}</button>`}).join('')}</div>`}
+      setPicker(id,b)}
     </div>
     <div class="pair">
       <div class="quiz">
         <section class="card" aria-label="연습 ${letter(b)}">
-          <div class="qmeta"><span>연습문제 ${letter(b)}</span>${choice?`<button class="textbtn" data-action="retry">${ico('again')}다시 풀기</button>`:''}</div>
+          <div class="qmeta"><span>연습문제 ${letter(b)}${review?'':`<small>${letter(b)} 세트 ${setKeys(b).filter(x=>state.answers[x]).length}/${topics.length} 완료</small>`}</span>${choice?`<button class="textbtn" data-action="retry">${ico('again')}다시 풀기</button>`:''}</div>
           <h2 class="ask">${item.ask}</h2>${detail}
           <div class="options">${item.options.map((s,j)=>{
             const n=j+1, yes=choice&&n===item.correct,no=choice===n&&!ok;
@@ -117,10 +127,10 @@ function question(){
           ${choice?`<div class="feedback ${ok?'right':'miss'}"><b>${ok?'정답이에요':'정답은 '+circled[item.correct]+'이에요'}</b><span>${item.why}</span></div>`:''}
         </section>
         <div class="pager"><button class="btn prev" data-action="prev" ${prevOff?'disabled':''}>${ico('left')}이전</button>
-          <span class="keyhint">${choice?'<kbd>Enter</kbd> 다음':'<kbd>1</kbd> ~ <kbd>4</kbd> 보기 선택'}</span>
+          ${!review&&choice?`<button class="textbtn repeat" data-action="another" title="같은 유형에서 다음 세트로 이동">같은 유형 더 풀기 <kbd>↓</kbd></button>`:`<span class="keyhint">${choice?'<kbd>Enter</kbd> 다음':'<kbd>1</kbd> ~ <kbd>4</kbd> 보기 선택'}</span>`}
           <button class="btn primary" data-action="next">${labelNext()}${ico('right')}</button></div>
       </div>
-      ${trick(t)}
+      ${trick(t,b)}
     </div>
   </section>`;
 }
@@ -147,14 +157,14 @@ function notes(){
 function wrong(){
   const list=errors(), total=Object.keys(state.answers).length;
   return `<div class="page wrong">
-    <div class="line pagetitle"><div><h1>오답 노트 <span>${list.length}</span></h1><p>38문제 중 ${total}문제 풀이 · 현재 정답 ${total-list.length}개 · 오답 ${list.length}개</p></div>
+    <div class="line pagetitle"><div><h1>오답 노트 <span>${list.length}</span></h1><p>${totalQuestions}문제 중 ${total}문제 풀이 · 현재 정답 ${total-list.length}개 · 오답 ${list.length}개</p></div>
     ${list.length?`<button class="btn primary" data-action="review">${ico('again')}오답만 다시 풀기</button>`:''}</div>
     ${list.length?`<div class="wronglist">${list.map(k=>{
       const [i,b]=reads(k), t=topics[i-1], item=bank[i][b];
       return `<button class="missed" data-review="${k}"><div><div class="eyebrow"><span>기출 ${pad(i)}번</span><em></em>연습 ${letter(b)} · ${t.name}</div>
       <p>${item.ask}</p></div>${ico('right')}</button>`}).join('')}</div>
       <p class="assume">다시 풀어서 맞힌 문제는 오답 노트에서 빠집니다.</p>`:
-      `<div class="empty"><img src="pencil.svg" alt=""><h2>${total===38?'38문제 모두 정답이에요!':total?'지금까지 푼 문제는 모두 맞았어요.':'아직 틀린 문제가 없어요.'}</h2><p>${total===38?'요약 노트에서 헷갈렸던 부분만 다시 짚어 보세요.':'틀린 문제는 여기 모아서 다시 풀 수 있어요.'}</p><a class="btn primary" ${total===38?'href="#notes"':'href="#study" data-action="continue"'}>${total===38?'요약 노트 보기':'문제 풀기'}${ico('right')}</a></div>`}
+      `<div class="empty"><img src="pencil.svg" alt=""><h2>${total===totalQuestions?totalQuestions+'문제 모두 정답이에요!':total?'지금까지 푼 문제는 모두 맞았어요.':'아직 틀린 문제가 없어요.'}</h2><p>${total===totalQuestions?'요약 노트에서 헷갈렸던 부분만 다시 짚어 보세요.':'틀린 문제는 여기 모아서 다시 풀 수 있어요.'}</p><a class="btn primary" ${total===totalQuestions?'href="#notes"':'href="#study" data-action="continue"'}>${total===totalQuestions?'요약 노트 보기':'문제 풀기'}${ico('right')}</a></div>`}
   </div>`;
 }
 function render(move=false){
@@ -181,6 +191,9 @@ function toTopic(k){
   save();
   if(view()!=='study')location.hash='study';
   else render(true);
+}
+function switchSet(step){
+  if(!review)toTopic(key(state.id,(state.b+step+sets.length)%sets.length));
 }
 function shift(step){
   if(review){
@@ -216,6 +229,7 @@ function startReview(k){
 function action(name){
   switch(name){
     case 'next':return shift(1);
+    case 'another':return switchSet(1);
     case 'prev':return shift(-1);
     case 'retry':replay=true;render(true);return;
     case 'review':return startReview();
@@ -239,7 +253,7 @@ document.addEventListener('click',e=>{
   if(d.answer)return answer(+d.answer);
   if(d.review)return startReview(d.review);
   if(d.id)return toTopic(key(+d.id,state.b));
-  if(d.go)return toTopic(key(+d.go,0));
+  if(d.go)return toTopic(key(+d.go,state.b));
   if('b' in d)return toTopic(key(state.id,+d.b));
   if(d.tab==='wrong'&&review)changePage();
 });
@@ -251,8 +265,15 @@ document.addEventListener('keydown',e=>{
   const v=e.key.toLowerCase();
   if('1234'.includes(v)&&v.length===1)return answer(+v);
   if(v==='arrowright'||v==='arrowleft'){e.preventDefault();return shift(v==='arrowright'?1:-1)}
-  if(v==='h')return action('toggle');
-  if(v==='r')return action('retry');
+  if(!review&&(v==='arrowup'||v==='arrowdown')){
+    e.preventDefault();return switchSet(v==='arrowup'?-1:1);
+  }
+  if(!review&&e.shiftKey&&/^Key[A-Z]$/.test(e.code)){
+    const target=e.code.charCodeAt(3)-65;
+    if(sets.includes(target))return toTopic(key(state.id,target));
+  }
+  if(e.code==='KeyH'||v==='h')return action('toggle');
+  if(e.code==='KeyR'||v==='r')return action('retry');
   if(!review&&(v==='a'||v==='b'))return toTopic(key(state.id,+(v==='b')));
   if(v==='enter'&&state.answers[active()]&&!replay&&!e.target.closest('button,a')){
     e.preventDefault();shift(1);
