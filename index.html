@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f6f6f2">
+<meta name="description" content="통계학입문 기말고사 기출 19개 유형별 풀이 요령, 연습문제 38개와 오답 노트">
+<meta name="robots" content="noindex">
+<title>통계 벼락치기 · 기말고사</title>
+<link rel="icon" href="bolt.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script defer src="topics.js"></script>
+<script defer src="practice.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header class="top"><div class="topin wrap">
+  <a class="brand" href="#study"><img src="bolt.svg" width="35" height="35" alt="">통계 벼락치기</a>
+  <nav aria-label="학습 메뉴">
+    <a href="#study" data-tab="study"><i data-icon="edit"></i>문제 풀기</a>
+    <a href="#notes" data-tab="notes"><i data-icon="book"></i>요약 노트</a>
+    <a href="#wrong" data-tab="wrong"><i data-icon="again"></i>오답 노트<span id="count">0</span></a>
+  </nav>
+  <button class="tool" data-action="keys" aria-label="단축키 및 설정"><i data-icon="keyboard"></i><span>단축키</span></button>
+</div></header>
+<div id="offline" hidden>브라우저 저장소를 사용할 수 없어요. 이 창이 열려 있는 동안만 학습 기록이 유지됩니다.</div>
+<main class="wrap" id="main"><noscript>자바스크립트를 켜면 연습문제를 풀 수 있어요. <a href="quick.pdf">두 장 요약 PDF 열기</a></noscript></main>
+<dialog id="keys">
+  <div class="line"><h2>키보드 단축키</h2><button class="close" data-action="close" aria-label="닫기"><i data-icon="x"></i></button></div>
+  <dl>
+    <div><dt>보기 선택</dt><dd><kbd>1</kbd> ~ <kbd>4</kbd></dd></div>
+    <div><dt>이전 유형 / 다음 유형</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd></div>
+    <div><dt>연습 A / 연습 B</dt><dd><kbd>A</kbd> <kbd>B</kbd></dd></div>
+    <div><dt>빠른 풀이 가리기 / 보기</dt><dd><kbd>H</kbd></dd></div>
+    <div><dt>채점 후 다음 문제</dt><dd><kbd>Enter</kbd></dd></div>
+    <div><dt>현재 문제 다시 풀기</dt><dd><kbd>R</kbd></dd></div>
+    <div><dt>단축키 열기 / 닫기</dt><dd><kbd>?</kbd> <kbd>Esc</kbd></dd></div>
+  </dl>
+  <div class="storage">풀이 기록은 현재 브라우저에만 저장됩니다.<button class="textbtn" data-action="askreset">기록 초기화</button></div>
+</dialog>
+<dialog id="reset">
+  <h2>모든 학습 기록을 지울까요?</h2>
+  <p>푼 문제와 오답 노트가 모두 초기화됩니다.</p>
+  <div class="actions"><button class="btn" data-action="close">취소</button><button class="btn primary" data-action="reset">전체 초기화</button></div>
+</dialog>
+<div id="announce" class="sr" aria-live="polite"></div>
+</body>
+</html>
