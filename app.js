@@ -58,10 +58,17 @@ function spotNumbers(item){
     let node;
     while(node=walker.nextNode()){
       if(node.parentElement.closest('mark'))continue;
-      let at=node.data.indexOf(value);
-      if(at<0)continue;
       if(node.parentElement.closest('td')&&node.data!==value)continue;
-      if(/^[-−.0-9]+$/.test(value)&&/[.0-9]/.test(node.data[at-1]||''))continue;
+      // Skip partial numbers, e.g. 5% inside 25%, and keep searching the same sentence.
+      let at=node.data.indexOf(value);
+      while(at>=0){
+        const before=node.data.slice(0,at),after=node.data.slice(at+value.length);
+        const partialStart=/^\d/.test(value)&&/\d[.,]?$/.test(before);
+        const partialEnd=/\d$/.test(value)&&/^(?:\d|[.,]\d)/.test(after);
+        if(!partialStart&&!partialEnd)break;
+        at=node.data.indexOf(value,at+1);
+      }
+      if(at<0)continue;
       const word=node.splitText(at);
       word.splitText(value.length);
       const mark=document.createElement('mark');
