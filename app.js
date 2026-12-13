@@ -170,7 +170,7 @@ function render(move=false){
     const r=cur.getBoundingClientRect(), sr=sc.getBoundingClientRect();
     if(r.bottom>sr.bottom||r.top<sr.top) sc.scrollTop+=r.top-sr.top-sr.height/2;
   }
-  if(move)window.scrollTo(0,0);
+  if(move){ main.focus({preventScroll:true});window.scrollTo(0,0) }
 }
 function changePage(){
   review=null;replay=false;drawer=false;
@@ -202,6 +202,7 @@ function answer(n){
   if(!replay&&state.answers[k])return;
   state.answers[k]=n;replay=false;
   save();render();
+  main.focus({preventScroll:true});
   $('#announce').textContent=$('.feedback').textContent;
   const fb=$('.feedback').getBoundingClientRect();
   if(fb.bottom>innerHeight-8) $('.feedback').scrollIntoView({block:'nearest'});

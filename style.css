@@ -32,7 +32,7 @@ nav a[aria-current] svg{color:var(--orange)}
 #count{min-width:21px;padding:0 6px;height:21px;border-radius:10px;background:#f2f2ee;color:#656760;text-align:center;font-size:12px;line-height:21px;font-variant-numeric:tabular-nums}
 nav a[aria-current] #count{color:var(--deep);background:var(--soft)}
 .tool{border:1px solid var(--line);padding:8px 13px;border-radius:10px;color:#5b5f56;font-size:13px;gap:7px;margin-left:auto;background:white;font-weight:600}
-#main{padding-top:var(--gap);padding-bottom:38px}
+#main{outline:none;padding-top:var(--gap);padding-bottom:38px}
 .layout{display:grid;grid-template-columns:var(--side) 1fr;gap:var(--gap);align-items:start}
 .openlist,.printonly{display:none!important}
 .work,.quiz,.side,.pair,.trick{min-width:0}
@@ -318,4 +318,17 @@ dl>div{display:flex;justify-content:space-between;gap:14px;border-bottom:1px sol
   .math .noterule .ex,.math .noterule .hint{font-size:10pt;line-height:1.55;margin-top:1.3mm}
   .math .footnote{font-size:10pt;padding:3mm}
   .assume{font-size:9pt}
+}
+@media screen and (min-width:961px) and (max-height:880px){
+  .card:has(.gridwrap) .data :is(th,td){padding-block:4px}
+  .card:has(.gridwrap) .options{margin-top:14px;gap:8px}
+  .card:has(.gridwrap) .opt{min-height:47px;padding-block:8px}
+  .card:has(.gridwrap) .feedback{padding-top:10px;margin-top:12px}
+}
+@media screen and (min-width:961px) and (max-height:700px){
+  .card:has(.gridwrap) .data :is(th,td){padding-block:2px}
+  .card:has(.gridwrap) .options{margin-top:11px;gap:6px}
+  .card:has(.gridwrap) .opt{min-height:40px;padding-block:5px}
+  .card:has(.gridwrap) .gridwrap{margin-top:8px}
+  .feedback{font-size:13.5px;margin-top:10px;padding-top:9px}
 }
